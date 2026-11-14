@@ -1,0 +1,59 @@
+services:
+  backend1:
+    image: cn-backend:1.0
+    container_name: Backend-1
+    environment:
+      BACKEND_ID: Backend-1
+      PORT: 8080
+    networks:
+      backend-net:
+        ipv4_address: 10.10.2.11
+    restart: unless-stopped
+  backend2:
+    image: cn-backend:1.0
+    container_name: Backend-2
+    environment:
+      BACKEND_ID: Backend-2
+      PORT: 8080
+    networks:
+      backend-net:
+        ipv4_address: 10.10.2.12
+    restart: unless-stopped
+  backend3:
+    image: cn-backend:1.0
+    container_name: Backend-3
+    environment:
+      BACKEND_ID: Backend-3
+      PORT: 8080
+    networks:
+      backend-net:
+        ipv4_address: 10.10.2.13
+    restart: unless-stopped
+  load-balancer:
+    image: cn-load-balancer:1.0
+    container_name: Load-Balancer
+    ports:
+      - "8080:8080"
+    networks:
+      client-net:
+        ipv4_address: 10.10.1.2
+      backend-net:
+        ipv4_address: 10.10.2.2
+    depends_on:
+      - backend1
+      - backend2
+      - backend3
+    restart: unless-stopped
+
+networks:
+  client-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.1.0/24
+
+  backend-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.2.0/24
