@@ -1,21 +1,24 @@
 from itertools import count
+import asyncio
 from aiohttp import web, ClientSession
+from health_checker import monitor_backends, healthy_backends
 
-
-BACKENDS = [
-    "http://10.10.2.11:8080",
-    "http://10.10.2.12:8080",
-    "http://10.10.2.13:8080"
-]
 
 PORT = 8080
 counter = count()
 
 
 async def proxy(request):
-    backend_index = next(counter) % len(BACKENDS)
-    backend_url = BACKENDS[backend_index]
+    available_backends = sorted(healthy_backends)
 
+    if not available_backends:
+        return web.json_response(
+            {"error": "No healthy backends available"},
+            status=503
+        )
+
+    backend_index = next(counter) % len(available_backends)
+    backend_url = available_backends[backend_index]
     target_url = backend_url + str(request.rel_url)
 
     async with request.app["session"].request(
@@ -45,9 +48,17 @@ async def proxy(request):
 
 async def start_session(app):
     app["session"] = ClientSession()
+    app["health_task"] = asyncio.create_task(monitor_backends())
 
 
 async def close_session(app):
+    app["health_task"].cancel()
+
+    try:
+        await app["health_task"]
+    except asyncio.CancelledError:
+        pass
+
     await app["session"].close()
 
 
