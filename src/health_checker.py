@@ -13,6 +13,11 @@ HEALTH_TIMEOUT = 2
 
 healthy_backends = set(BACKENDS)
 
+failure_counts = {backend: 0 for backend in BACKENDS}
+success_counts = {backend: 0 for backend in BACKENDS}
+FAILURE_THRESHOLD = 3
+RECOVERY_THRESHOLD = 2
+
 
 async def check_backend(session, backend):
     try:
@@ -39,12 +44,26 @@ async def monitor_backends():
             for backend in BACKENDS:
                 is_healthy = await check_backend(session, backend)
 
-                if is_healthy and backend not in healthy_backends:
-                    healthy_backends.add(backend)
-                    print(f"[RECOVERY] {backend} is healthy again")
+                if is_healthy:
+                    failure_counts[backend] = 0
+                    success_counts[backend] += 1
 
-                elif not is_healthy and backend in healthy_backends:
-                    healthy_backends.remove(backend)
-                    print(f"[FAILURE] {backend} is unhealthy")
+                    if (
+                        backend not in healthy_backends
+                        and success_counts[backend] >= RECOVERY_THRESHOLD
+                    ):
+                        healthy_backends.add(backend)
+                        print(f"[RECOVERY] {backend} is healthy again")
+
+                else:
+                    success_counts[backend] = 0
+                    failure_counts[backend] += 1
+
+                    if (
+                        backend in healthy_backends
+                        and failure_counts[backend] >= FAILURE_THRESHOLD
+                    ):
+                        healthy_backends.remove(backend)
+                        print(f"[FAILURE] {backend} is unhealthy")
 
             await asyncio.sleep(CHECK_INTERVAL)
