@@ -1,14 +1,21 @@
 from itertools import count
 import asyncio
 from aiohttp import web, ClientSession
-from health_checker import monitor_backends, healthy_backends
-
+from health_checker import BACKENDS, monitor_backends, healthy_backends
 
 PORT = 8080
 counter = count()
 
+total_requests = 0
+
+backend_request_counts = {
+    backend: 0 for backend in BACKENDS
+}
+
 
 async def proxy(request):
+    global total_requests
+    total_requests += 1
     available_backends = sorted(healthy_backends)
 
     if not available_backends:
@@ -19,6 +26,7 @@ async def proxy(request):
 
     backend_index = next(counter) % len(available_backends)
     backend_url = available_backends[backend_index]
+    backend_request_counts[backend_url] += 1
     target_url = backend_url + str(request.rel_url)
 
     async with request.app["session"].request(
@@ -45,6 +53,15 @@ async def proxy(request):
             }
         )
 
+async def metrics(request):
+    return web.json_response({
+        "total_requests": total_requests,
+        "healthy_backends": sorted(healthy_backends),
+        "unhealthy_backends": sorted(
+            set(BACKENDS) - healthy_backends
+        ),
+        "backend_request_counts": backend_request_counts
+    })
 
 async def start_session(app):
     app["session"] = ClientSession()
@@ -67,6 +84,7 @@ app = web.Application()
 app.on_startup.append(start_session)
 app.on_cleanup.append(close_session)
 
+app.router.add_get("/metrics", metrics)
 app.router.add_route("*", "/{tail:.*}", proxy)
 
 
