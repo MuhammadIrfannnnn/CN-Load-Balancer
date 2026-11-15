@@ -53,6 +53,18 @@ async def proxy(request):
             }
         )
 
+async def admin_status(request):
+    return web.json_response({
+        "service": "Load Balancer",
+        "status": "running",
+        "algorithm": "round_robin",
+        "total_requests": total_requests,
+        "healthy_backends": sorted(healthy_backends),
+        "unhealthy_backends": sorted(
+            set(BACKENDS) - healthy_backends
+        )
+    })
+
 async def metrics(request):
     return web.json_response({
         "total_requests": total_requests,
@@ -85,6 +97,7 @@ app.on_startup.append(start_session)
 app.on_cleanup.append(close_session)
 
 app.router.add_get("/metrics", metrics)
+app.router.add_get("/admin", admin_status)
 app.router.add_route("*", "/{tail:.*}", proxy)
 
 
