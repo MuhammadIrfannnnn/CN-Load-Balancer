@@ -12,6 +12,43 @@ backend_request_counts = {
     backend: 0 for backend in BACKENDS
 }
 
+current_algorithm = "round_robin"
+
+backend_weights = {
+    backend: 1 for backend in BACKENDS
+}
+
+active_connections = {
+    backend: 0 for backend in BACKENDS
+}
+
+
+def select_backend(available_backends):
+    if current_algorithm == "round_robin":
+        index = next(counter) % len(available_backends)
+        return available_backends[index]
+
+    elif current_algorithm == "weighted_round_robin":
+        weighted_backends = []
+
+        for backend in available_backends:
+            weight = backend_weights.get(backend, 1)
+            weighted_backends.extend([backend] * max(0, weight))
+
+        if not weighted_backends:
+            raise ValueError("No backends have a positive weight")
+
+        index = next(counter) % len(weighted_backends)
+        return weighted_backends[index]
+
+    elif current_algorithm == "least_connections":
+        return min(
+            available_backends,
+            key=lambda backend: active_connections[backend]
+        )
+
+    raise ValueError(f"Unknown algorithm: {current_algorithm}")
+
 
 async def proxy(request):
     global total_requests
@@ -23,41 +60,99 @@ async def proxy(request):
             {"error": "No healthy backends available"},
             status=503
         )
-
-    backend_index = next(counter) % len(available_backends)
-    backend_url = available_backends[backend_index]
+    backend_url = select_backend(available_backends)
     backend_request_counts[backend_url] += 1
+    active_connections[backend_url] += 1
     target_url = backend_url + str(request.rel_url)
 
-    async with request.app["session"].request(
-        method=request.method,
-        url=target_url,
-        headers={
-            key: value
-            for key, value in request.headers.items()
-            if key.lower() not in ("host", "connection")
-        },
-        data=await request.read(),
-        allow_redirects=False
-    ) as response:
-
-        body = await response.read()
-
-        return web.Response(
-            body=body,
-            status=response.status,
+    try:
+        async with request.app["session"].request(
+            method=request.method,
+            url=target_url,
             headers={
                 key: value
-                for key, value in response.headers.items()
-                if key.lower() not in ("transfer-encoding", "connection")
-            }
+                for key, value in request.headers.items()
+                if key.lower() not in ("host", "connection")
+            },
+            data=await request.read(),
+            allow_redirects=False
+        ) as response:
+
+            body = await response.read()
+
+            return web.Response(
+                body=body,
+                status=response.status,
+                headers={
+                    key: value
+                    for key, value in response.headers.items()
+                    if key.lower() not in ("transfer-encoding", "connection")
+                }
+            )
+
+    finally:
+        active_connections[backend_url] -= 1
+
+
+async def admin_set_algorithm(request):
+    global current_algorithm
+
+    data = await request.json()
+    algorithm = data.get("algorithm")
+
+    allowed_algorithms = {
+        "round_robin",
+        "weighted_round_robin",
+        "least_connections"
+    }
+
+    if algorithm not in allowed_algorithms:
+        return web.json_response(
+            {"error": "Invalid algorithm"},
+            status=400
         )
+
+    current_algorithm = algorithm
+
+    return web.json_response({
+        "message": "Algorithm updated successfully",
+        "algorithm": current_algorithm
+    })
+
+async def admin_get_weights(request):
+    return web.json_response({
+        "weights": backend_weights
+    })
+
+async def admin_set_weights(request):
+    data = await request.json()
+    weights = data.get("weights", {})
+
+    for backend, weight in weights.items():
+        if backend not in BACKENDS:
+            return web.json_response(
+                {"error": f"Unknown backend: {backend}"},
+                status=400
+            )
+
+        if not isinstance(weight, int) or isinstance(weight, bool) or weight < 1:
+            return web.json_response(
+                {"error": "Weights must be positive integers"},
+                status=400
+            )
+
+    backend_weights.update(weights)
+
+    return web.json_response({
+        "message": "Backend weights updated successfully",
+        "weights": backend_weights
+    })
 
 async def admin_status(request):
     return web.json_response({
         "service": "Load Balancer",
         "status": "running",
-        "algorithm": "round_robin",
+        "algorithm": current_algorithm,
         "total_requests": total_requests,
         "healthy_backends": sorted(healthy_backends),
         "unhealthy_backends": sorted(
@@ -98,6 +193,9 @@ app.on_cleanup.append(close_session)
 
 app.router.add_get("/metrics", metrics)
 app.router.add_get("/admin", admin_status)
+app.router.add_post("/admin/algorithm", admin_set_algorithm)
+app.router.add_post("/admin/weights", admin_set_weights)
+app.router.add_get("/admin/weights", admin_get_weights)
 app.router.add_route("*", "/{tail:.*}", proxy)
 
 
