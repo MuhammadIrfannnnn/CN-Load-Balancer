@@ -68,6 +68,7 @@ async def monitor_backends():
                         and success_counts[backend] >= RECOVERY_THRESHOLD
                     ):
                         healthy_backends.add(backend)
+                        passive_failure_counts[backend] = 0
                         print(f"[RECOVERY] {backend} is healthy again")
 
                 else:
