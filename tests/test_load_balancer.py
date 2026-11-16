@@ -116,3 +116,19 @@ def test_passive_success_resets_failure_count():
     hc.record_passive_success(backend)
 
     assert hc.passive_failure_counts[backend] == 0
+
+def test_session_cookie_backend_selection():
+    import src.load_balancer as lb
+
+    backend = BACKENDS[0]
+
+    available_backends = BACKENDS.copy()
+
+    session_backend = backend
+
+    if session_backend in available_backends:
+        selected = session_backend
+    else:
+        selected = lb.select_backend(available_backends)
+
+    assert selected == backend

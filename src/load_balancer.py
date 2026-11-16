@@ -37,6 +37,8 @@ active_connections = {
     backend: 0 for backend in BACKENDS
 }
 
+SESSION_COOKIE = "LB_BACKEND"
+
 
 def select_backend(available_backends):
     if current_algorithm == "round_robin":
@@ -81,7 +83,11 @@ async def proxy(request):
             {"error": "No healthy backends available"},
             status=503
         )
-    backend_url = select_backend(available_backends)
+    session_backend = request.cookies.get(SESSION_COOKIE)
+    if session_backend in available_backends:
+        backend_url = session_backend
+    else:
+        backend_url = select_backend(available_backends)
     backend_request_counts[backend_url] += 1
     active_connections[backend_url] += 1
     target_url = backend_url + str(request.rel_url)
@@ -103,7 +109,7 @@ async def proxy(request):
 
             record_passive_success(backend_url)
 
-            return web.Response(
+            proxy_response = web.Response(
                 body=body,
                 status=response.status,
                 headers={
@@ -112,6 +118,15 @@ async def proxy(request):
                     if key.lower() not in ("transfer-encoding", "connection")
                 }
             )
+
+            proxy_response.set_cookie(
+                SESSION_COOKIE,
+                backend_url,
+                httponly=True,
+                samesite="Lax"
+            )
+
+            return proxy_response
 
     except (ClientError, asyncio.TimeoutError):
         record_passive_failure(backend_url)
