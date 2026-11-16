@@ -1,0 +1,89 @@
+from src.load_balancer import select_backend
+
+BACKENDS = [
+    "http://10.10.2.11:8080",
+    "http://10.10.2.12:8080",
+    "http://10.10.2.13:8080"
+]
+
+
+def test_round_robin_distribution():
+    selected = [
+        select_backend(BACKENDS)
+        for _ in range(6)
+    ]
+
+    assert selected == [
+        BACKENDS[0],
+        BACKENDS[1],
+        BACKENDS[2],
+        BACKENDS[0],
+        BACKENDS[1],
+        BACKENDS[2]
+    ]
+
+def test_weighted_round_robin_distribution():
+    import src.load_balancer as lb
+
+    lb.current_algorithm = "weighted_round_robin"
+
+    lb.backend_weights = {
+        BACKENDS[0]: 3,
+        BACKENDS[1]: 2,
+        BACKENDS[2]: 1
+    }
+
+    selected = [
+        lb.select_backend(BACKENDS)
+        for _ in range(60)
+    ]
+
+    assert selected.count(BACKENDS[0]) == 30
+    assert selected.count(BACKENDS[1]) == 20
+    assert selected.count(BACKENDS[2]) == 10
+
+    lb.current_algorithm = "round_robin"
+
+def test_least_connections_distribution():
+    import src.load_balancer as lb
+
+    lb.current_algorithm = "least_connections"
+
+    lb.active_connections = {
+        BACKENDS[0]: 0,
+        BACKENDS[1]: 0,
+        BACKENDS[2]: 0
+    }
+
+    selected = [
+        lb.select_backend(BACKENDS)
+        for _ in range(6)
+    ]
+
+    assert selected == [
+        BACKENDS[0],
+        BACKENDS[1],
+        BACKENDS[2],
+        BACKENDS[0],
+        BACKENDS[1],
+        BACKENDS[2]
+    ]
+
+    lb.current_algorithm = "round_robin"
+
+def test_least_connections_selects_lowest():
+    import src.load_balancer as lb
+
+    lb.current_algorithm = "least_connections"
+
+    lb.active_connections = {
+        BACKENDS[0]: 5,
+        BACKENDS[1]: 1,
+        BACKENDS[2]: 3
+    }
+
+    selected = lb.select_backend(BACKENDS)
+
+    assert selected == BACKENDS[1]
+
+    lb.current_algorithm = "round_robin"

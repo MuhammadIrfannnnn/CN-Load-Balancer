@@ -1,7 +1,10 @@
 from itertools import count
 import asyncio
 from aiohttp import web, ClientSession
-from health_checker import BACKENDS, monitor_backends, healthy_backends
+try:
+    from .health_checker import BACKENDS, monitor_backends, healthy_backends
+except ImportError:
+    from health_checker import BACKENDS, monitor_backends, healthy_backends
 
 PORT = 8080
 counter = count()
