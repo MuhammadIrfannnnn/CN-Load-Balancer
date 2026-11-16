@@ -42,13 +42,19 @@ def select_backend(available_backends):
         return weighted_backends[index]
 
     elif current_algorithm == "least_connections":
-        return min(
-            available_backends,
-            key=lambda backend: active_connections[backend]
+        min_connections = min(
+            active_connections[backend]
+            for backend in available_backends
         )
 
-    raise ValueError(f"Unknown algorithm: {current_algorithm}")
+        least_loaded = [
+            backend
+            for backend in available_backends
+            if active_connections[backend] == min_connections
+        ]
 
+        index = next(counter) % len(least_loaded)
+        return least_loaded[index]
 
 async def proxy(request):
     global total_requests
