@@ -105,3 +105,14 @@ def test_passive_failure_detection():
 
     hc.passive_failure_counts[backend] = 0
     hc.healthy_backends.add(backend)
+
+def test_passive_success_resets_failure_count():
+    from src import health_checker as hc
+
+    backend = BACKENDS[0]
+
+    hc.passive_failure_counts[backend] = 2
+
+    hc.record_passive_success(backend)
+
+    assert hc.passive_failure_counts[backend] == 0
