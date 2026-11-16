@@ -138,16 +138,16 @@ def test_adaptive_weight_calculation():
 
     backend1, backend2, backend3 = BACKENDS
 
-    lb.active_connections[backend1] = 0
-    lb.active_connections[backend2] = 1
-    lb.active_connections[backend3] = 4
+    lb.backend_response_times[backend1] = 0.1
+    lb.backend_response_times[backend2] = 0.5
+    lb.backend_response_times[backend3] = 1.0
+
+    lb.backend_response_samples[backend1] = 10
+    lb.backend_response_samples[backend2] = 10
+    lb.backend_response_samples[backend3] = 10
 
     lb.update_adaptive_weights(BACKENDS)
 
     assert lb.adaptive_weights[backend1] == 10
-    assert lb.adaptive_weights[backend2] == 5
-    assert lb.adaptive_weights[backend3] == 2
-
-    lb.active_connections[backend1] = 0
-    lb.active_connections[backend2] = 0
-    lb.active_connections[backend3] = 0
+    assert lb.adaptive_weights[backend2] == 2
+    assert lb.adaptive_weights[backend3] == 1

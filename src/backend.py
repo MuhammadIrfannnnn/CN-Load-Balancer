@@ -1,12 +1,14 @@
 import os
 from aiohttp import web
-
+import asyncio
 
 BACKEND_ID = os.getenv("BACKEND_ID", "Backend-Unknown")
 PORT = int(os.getenv("PORT", "8080"))
+RESPONSE_DELAY = float(os.getenv("RESPONSE_DELAY", "0"))
 
 
 async def home(request):
+    await asyncio.sleep(RESPONSE_DELAY)
     return web.json_response({
         "backend": BACKEND_ID,
         "status": "healthy",

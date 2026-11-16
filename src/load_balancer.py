@@ -41,6 +41,14 @@ active_connections = {
     backend: 0 for backend in BACKENDS
 }
 
+backend_response_times = {
+    backend: 0.0 for backend in BACKENDS
+}
+
+backend_response_samples = {
+    backend: 0 for backend in BACKENDS
+}
+
 SESSION_COOKIE = "LB_BACKEND"
 
 ADAPTIVE_ENABLED = False
@@ -50,18 +58,35 @@ MAX_ADAPTIVE_WEIGHT = 10
 
 
 def update_adaptive_weights(available_backends):
+    measured_times = [
+        backend_response_times[backend]
+        for backend in available_backends
+        if backend_response_samples[backend] > 0
+    ]
+
+    if not measured_times:
+        return
+
+    fastest_time = min(measured_times)
+
     for backend in BACKENDS:
         if backend not in available_backends:
             adaptive_weights[backend] = 0
             continue
 
-        current_load = active_connections[backend]
+        if backend_response_samples[backend] == 0:
+            adaptive_weights[backend] = MIN_ADAPTIVE_WEIGHT
+            continue
 
-        calculated_weight = MAX_ADAPTIVE_WEIGHT // (current_load + 1)
+        average_time = backend_response_times[backend]
+
+        calculated_weight = round(
+            MAX_ADAPTIVE_WEIGHT * fastest_time / average_time
+        )
 
         adaptive_weights[backend] = max(
             MIN_ADAPTIVE_WEIGHT,
-            calculated_weight
+            min(MAX_ADAPTIVE_WEIGHT, calculated_weight)
         )
 
 async def adaptive_weight_monitor():
@@ -129,6 +154,8 @@ async def proxy(request):
     active_connections[backend_url] += 1
     target_url = backend_url + str(request.rel_url)
 
+    request_start_time = asyncio.get_running_loop().time()
+
     try:
         async with request.app["session"].request(
             method=request.method,
@@ -143,6 +170,17 @@ async def proxy(request):
         ) as response:
 
             body = await response.read()
+
+            elapsed = asyncio.get_running_loop().time() - request_start_time
+
+            samples = backend_response_samples[backend_url]
+
+            backend_response_times[backend_url] = (
+                (backend_response_times[backend_url] * samples + elapsed)
+                / (samples + 1)
+            )
+
+            backend_response_samples[backend_url] = samples + 1
 
             record_passive_success(backend_url)
 
@@ -273,7 +311,9 @@ async def metrics(request):
         "unhealthy_backends": sorted(
             set(BACKENDS) - healthy_backends
         ),
-        "backend_request_counts": backend_request_counts
+        "backend_request_counts": backend_request_counts,
+        "backend_response_times": backend_response_times,
+        "backend_response_samples": backend_response_samples
     })
 
 async def start_session(app):

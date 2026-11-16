@@ -5,6 +5,7 @@ services:
     environment:
       BACKEND_ID: Backend-1
       PORT: 8080
+      RESPONSE_DELAY: 0
     networks:
       backend-net:
         ipv4_address: 10.10.2.11
@@ -15,6 +16,7 @@ services:
     environment:
       BACKEND_ID: Backend-2
       PORT: 8080
+      RESPONSE_DELAY: 0
     networks:
       backend-net:
         ipv4_address: 10.10.2.12
@@ -25,6 +27,7 @@ services:
     environment:
       BACKEND_ID: Backend-3
       PORT: 8080
+      RESPONSE_DELAY: 0
     networks:
       backend-net:
         ipv4_address: 10.10.2.13
