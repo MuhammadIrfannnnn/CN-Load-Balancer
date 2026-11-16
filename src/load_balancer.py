@@ -33,11 +33,44 @@ backend_weights = {
     backend: 1 for backend in BACKENDS
 }
 
+adaptive_weights = {
+    backend: 1 for backend in BACKENDS
+}
+
 active_connections = {
     backend: 0 for backend in BACKENDS
 }
 
 SESSION_COOKIE = "LB_BACKEND"
+
+ADAPTIVE_ENABLED = False
+ADAPTIVE_UPDATE_INTERVAL = 5
+MIN_ADAPTIVE_WEIGHT = 1
+MAX_ADAPTIVE_WEIGHT = 10
+
+
+def update_adaptive_weights(available_backends):
+    for backend in BACKENDS:
+        if backend not in available_backends:
+            adaptive_weights[backend] = 0
+            continue
+
+        current_load = active_connections[backend]
+
+        calculated_weight = MAX_ADAPTIVE_WEIGHT // (current_load + 1)
+
+        adaptive_weights[backend] = max(
+            MIN_ADAPTIVE_WEIGHT,
+            calculated_weight
+        )
+
+async def adaptive_weight_monitor():
+    while True:
+        available_backends = sorted(healthy_backends)
+
+        update_adaptive_weights(available_backends)
+
+        await asyncio.sleep(ADAPTIVE_UPDATE_INTERVAL)
 
 
 def select_backend(available_backends):
@@ -49,7 +82,11 @@ def select_backend(available_backends):
         weighted_backends = []
 
         for backend in available_backends:
-            weight = backend_weights.get(backend, 1)
+            if ADAPTIVE_ENABLED:
+                weight = adaptive_weights.get(backend, 1)
+            else:
+                weight = backend_weights.get(backend, 1)
+
             weighted_backends.extend([backend] * max(0, weight))
 
         if not weighted_backends:
@@ -165,6 +202,25 @@ async def admin_set_algorithm(request):
         "algorithm": current_algorithm
     })
 
+async def admin_set_adaptive(request):
+    global ADAPTIVE_ENABLED
+
+    data = await request.json()
+    enabled = data.get("enabled")
+
+    if not isinstance(enabled, bool):
+        return web.json_response(
+            {"error": "enabled must be true or false"},
+            status=400
+        )
+
+    ADAPTIVE_ENABLED = enabled
+
+    return web.json_response({
+        "message": "Adaptive balancing updated",
+        "adaptive_enabled": ADAPTIVE_ENABLED
+    })
+
 async def admin_get_weights(request):
     return web.json_response({
         "weights": backend_weights
@@ -199,6 +255,8 @@ async def admin_status(request):
         "service": "Load Balancer",
         "status": "running",
         "algorithm": current_algorithm,
+        "adaptive_enabled": ADAPTIVE_ENABLED,
+        "adaptive_weights": adaptive_weights,
         "total_requests": total_requests,
         "healthy_backends": sorted(healthy_backends),
         "unhealthy_backends": sorted(
@@ -209,6 +267,8 @@ async def admin_status(request):
 async def metrics(request):
     return web.json_response({
         "total_requests": total_requests,
+        "adaptive_enabled": ADAPTIVE_ENABLED,
+        "adaptive_weights": adaptive_weights,
         "healthy_backends": sorted(healthy_backends),
         "unhealthy_backends": sorted(
             set(BACKENDS) - healthy_backends
@@ -218,16 +278,23 @@ async def metrics(request):
 
 async def start_session(app):
     app["session"] = ClientSession()
+
     app["health_task"] = asyncio.create_task(monitor_backends())
+
+    app["adaptive_task"] = asyncio.create_task(
+        adaptive_weight_monitor()
+    )
 
 
 async def close_session(app):
     app["health_task"].cancel()
+    app["adaptive_task"].cancel()
 
-    try:
-        await app["health_task"]
-    except asyncio.CancelledError:
-        pass
+    for task in (app["health_task"], app["adaptive_task"]):
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
     await app["session"].close()
 
@@ -240,6 +307,7 @@ app.on_cleanup.append(close_session)
 app.router.add_get("/metrics", metrics)
 app.router.add_get("/admin", admin_status)
 app.router.add_post("/admin/algorithm", admin_set_algorithm)
+app.router.add_post("/admin/adaptive", admin_set_adaptive)
 app.router.add_post("/admin/weights", admin_set_weights)
 app.router.add_get("/admin/weights", admin_get_weights)
 app.router.add_route("*", "/{tail:.*}", proxy)

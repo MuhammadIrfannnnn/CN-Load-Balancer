@@ -132,3 +132,22 @@ def test_session_cookie_backend_selection():
         selected = lb.select_backend(available_backends)
 
     assert selected == backend
+
+def test_adaptive_weight_calculation():
+    import src.load_balancer as lb
+
+    backend1, backend2, backend3 = BACKENDS
+
+    lb.active_connections[backend1] = 0
+    lb.active_connections[backend2] = 1
+    lb.active_connections[backend3] = 4
+
+    lb.update_adaptive_weights(BACKENDS)
+
+    assert lb.adaptive_weights[backend1] == 10
+    assert lb.adaptive_weights[backend2] == 5
+    assert lb.adaptive_weights[backend3] == 2
+
+    lb.active_connections[backend1] = 0
+    lb.active_connections[backend2] = 0
+    lb.active_connections[backend3] = 0
