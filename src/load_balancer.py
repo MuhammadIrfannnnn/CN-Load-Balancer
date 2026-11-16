@@ -1,10 +1,22 @@
 from itertools import count
 import asyncio
-from aiohttp import web, ClientSession
+from aiohttp import web, ClientSession, ClientError
 try:
-    from .health_checker import BACKENDS, monitor_backends, healthy_backends
+    from .health_checker import (
+        BACKENDS,
+        monitor_backends,
+        healthy_backends,
+        record_passive_failure,
+        record_passive_success
+    )
 except ImportError:
-    from health_checker import BACKENDS, monitor_backends, healthy_backends
+    from health_checker import (
+        BACKENDS,
+        monitor_backends,
+        healthy_backends,
+        record_passive_failure,
+        record_passive_success
+    )
 
 PORT = 8080
 counter = count()
@@ -89,6 +101,8 @@ async def proxy(request):
 
             body = await response.read()
 
+            record_passive_success(backend_url)
+
             return web.Response(
                 body=body,
                 status=response.status,
@@ -98,6 +112,14 @@ async def proxy(request):
                     if key.lower() not in ("transfer-encoding", "connection")
                 }
             )
+
+    except (ClientError, asyncio.TimeoutError):
+        record_passive_failure(backend_url)
+
+        return web.json_response(
+            {"error": "Backend unavailable"},
+            status=502
+        )
 
     finally:
         active_connections[backend_url] -= 1

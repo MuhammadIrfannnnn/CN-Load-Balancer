@@ -18,6 +18,21 @@ success_counts = {backend: 0 for backend in BACKENDS}
 FAILURE_THRESHOLD = 3
 RECOVERY_THRESHOLD = 2
 
+passive_failure_counts = {backend: 0 for backend in BACKENDS}
+
+
+def record_passive_failure(backend):
+    passive_failure_counts[backend] += 1
+
+    if passive_failure_counts[backend] >= FAILURE_THRESHOLD:
+        if backend in healthy_backends:
+            healthy_backends.remove(backend)
+            print(f"[PASSIVE FAILURE] {backend} marked unhealthy")
+
+
+def record_passive_success(backend):
+    passive_failure_counts[backend] = 0
+
 
 async def check_backend(session, backend):
     try:

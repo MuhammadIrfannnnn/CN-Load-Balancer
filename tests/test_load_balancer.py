@@ -87,3 +87,21 @@ def test_least_connections_selects_lowest():
     assert selected == BACKENDS[1]
 
     lb.current_algorithm = "round_robin"
+
+def test_passive_failure_detection():
+    from src import health_checker as hc
+
+    backend = BACKENDS[0]
+
+    hc.healthy_backends.add(backend)
+    hc.passive_failure_counts[backend] = 0
+
+    hc.record_passive_failure(backend)
+    hc.record_passive_failure(backend)
+    assert backend in hc.healthy_backends
+
+    hc.record_passive_failure(backend)
+    assert backend not in hc.healthy_backends
+
+    hc.passive_failure_counts[backend] = 0
+    hc.healthy_backends.add(backend)
