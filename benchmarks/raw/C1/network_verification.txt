@@ -1,0 +1,35 @@
+PING 10.10.1.2 (10.10.1.2): 56 data bytes
+64 bytes from 10.10.1.2: seq=0 ttl=64 time=20.495 ms
+64 bytes from 10.10.1.2: seq=1 ttl=64 time=21.163 ms
+64 bytes from 10.10.1.2: seq=2 ttl=64 time=21.211 ms
+64 bytes from 10.10.1.2: seq=3 ttl=64 time=21.049 ms
+64 bytes from 10.10.1.2: seq=4 ttl=64 time=20.381 ms
+64 bytes from 10.10.1.2: seq=5 ttl=64 time=20.707 ms
+64 bytes from 10.10.1.2: seq=6 ttl=64 time=24.642 ms
+64 bytes from 10.10.1.2: seq=7 ttl=64 time=23.319 ms
+64 bytes from 10.10.1.2: seq=8 ttl=64 time=21.069 ms
+64 bytes from 10.10.1.2: seq=9 ttl=64 time=21.959 ms
+64 bytes from 10.10.1.2: seq=10 ttl=64 time=25.483 ms
+64 bytes from 10.10.1.2: seq=11 ttl=64 time=20.999 ms
+64 bytes from 10.10.1.2: seq=12 ttl=64 time=21.311 ms
+64 bytes from 10.10.1.2: seq=13 ttl=64 time=20.231 ms
+64 bytes from 10.10.1.2: seq=14 ttl=64 time=20.706 ms
+64 bytes from 10.10.1.2: seq=15 ttl=64 time=22.995 ms
+64 bytes from 10.10.1.2: seq=16 ttl=64 time=21.427 ms
+64 bytes from 10.10.1.2: seq=17 ttl=64 time=20.463 ms
+64 bytes from 10.10.1.2: seq=18 ttl=64 time=21.622 ms
+64 bytes from 10.10.1.2: seq=19 ttl=64 time=25.284 ms
+64 bytes from 10.10.1.2: seq=20 ttl=64 time=20.331 ms
+64 bytes from 10.10.1.2: seq=21 ttl=64 time=51.701 ms
+64 bytes from 10.10.1.2: seq=22 ttl=64 time=21.981 ms
+64 bytes from 10.10.1.2: seq=23 ttl=64 time=21.860 ms
+64 bytes from 10.10.1.2: seq=24 ttl=64 time=22.676 ms
+64 bytes from 10.10.1.2: seq=25 ttl=64 time=20.716 ms
+64 bytes from 10.10.1.2: seq=26 ttl=64 time=20.868 ms
+64 bytes from 10.10.1.2: seq=27 ttl=64 time=28.666 ms
+64 bytes from 10.10.1.2: seq=28 ttl=64 time=22.411 ms
+64 bytes from 10.10.1.2: seq=29 ttl=64 time=21.657 ms
+
+--- 10.10.1.2 ping statistics ---
+30 packets transmitted, 30 packets received, 0% packet loss
+round-trip min/avg/max = 20.231/22.979/51.701 ms

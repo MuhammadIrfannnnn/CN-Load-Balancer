@@ -1,0 +1,26 @@
+PREVIOUSLY RECORDED BASELINE MEASUREMENTS
+Configuration: 2 threads, 4 connections, 60 seconds
+Network emulation: Disabled
+
+PYTHON LOAD BALANCER
+Run 1: 1503.37 req/s | Avg latency: 2.70 ms | Max: 44.34 ms | Requests: 90224 | Timeouts: 0
+Run 2: 1676.00 req/s | Avg latency: 2.39 ms | Max: 13.38 ms | Requests: 100684 | Timeouts: 0
+Run 3: 1841.57 req/s | Avg latency: 2.18 ms | Max: 15.64 ms | Requests: 110589 | Timeouts: 0
+Average throughput: 1673.65 req/s
+
+HAPROXY
+Run 1: 3197.27 req/s | Avg latency: 1.13 ms | Max: 31.99 ms | Requests: 191920 | Timeouts: 4
+Run 2: 3030.36 req/s | Avg latency: 1.42 ms | Max: 20.07 ms | Requests: 181832 | Timeouts: 0
+Run 3: 2847.62 req/s | Avg latency: 1.50 ms | Max: 32.60 ms | Requests: 171099 | Timeouts: 0
+Average throughput: 3025.08 req/s
+
+NGINX
+Run 1: 1173.52 req/s | Avg latency: 3.49 ms | Max: 33.98 ms | Requests: 70443 | Timeouts: 0
+Run 2: 1280.69 req/s | Avg latency: 3.22 ms | Max: 25.44 ms | Requests: 76962 | Timeouts: 0
+Run 3: 1224.18 req/s | Avg latency: 3.37 ms | Max: 27.36 ms | Requests: 73551 | Timeouts: 0
+Average throughput: 1226.13 req/s
+
+EVIDENCE LIMITATION:
+These measurements were recorded from earlier terminal results.
+The original complete WRK output files were not saved.
+This file is a reconstruction of the recorded measurements, not raw terminal evidence.
