@@ -19,6 +19,7 @@ except ImportError:
     )
 
 PORT = 8080
+ADMIN_PORT = 9000
 counter = count()
 
 total_requests = 0
@@ -91,9 +92,9 @@ def update_adaptive_weights(available_backends):
 
 async def adaptive_weight_monitor():
     while True:
-        available_backends = sorted(healthy_backends)
-
-        update_adaptive_weights(available_backends)
+        if ADAPTIVE_ENABLED:
+            available_backends = sorted(healthy_backends)
+            update_adaptive_weights(available_backends)
 
         await asyncio.sleep(ADAPTIVE_UPDATE_INTERVAL)
 
@@ -316,6 +317,16 @@ async def metrics(request):
         "backend_response_samples": backend_response_samples
     })
 
+admin_app = web.Application()
+
+admin_app.router.add_get("/metrics", metrics)
+admin_app.router.add_get("/admin", admin_status)
+admin_app.router.add_post("/admin/algorithm", admin_set_algorithm)
+admin_app.router.add_post("/admin/adaptive", admin_set_adaptive)
+admin_app.router.add_post("/admin/weights", admin_set_weights)
+admin_app.router.add_get("/admin/weights", admin_get_weights)
+
+
 async def start_session(app):
     app["session"] = ClientSession()
 
@@ -325,8 +336,22 @@ async def start_session(app):
         adaptive_weight_monitor()
     )
 
+    admin_runner = web.AppRunner(admin_app)
+    await admin_runner.setup()
+
+    admin_site = web.TCPSite(
+        admin_runner,
+        "0.0.0.0",
+        ADMIN_PORT
+    )
+    await admin_site.start()
+
+    app["admin_runner"] = admin_runner
+
 
 async def close_session(app):
+    await app["admin_runner"].cleanup()
+
     app["health_task"].cancel()
     app["adaptive_task"].cancel()
 
@@ -344,12 +369,6 @@ app = web.Application()
 app.on_startup.append(start_session)
 app.on_cleanup.append(close_session)
 
-app.router.add_get("/metrics", metrics)
-app.router.add_get("/admin", admin_status)
-app.router.add_post("/admin/algorithm", admin_set_algorithm)
-app.router.add_post("/admin/adaptive", admin_set_adaptive)
-app.router.add_post("/admin/weights", admin_set_weights)
-app.router.add_get("/admin/weights", admin_get_weights)
 app.router.add_route("*", "/{tail:.*}", proxy)
 
 

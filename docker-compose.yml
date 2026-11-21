@@ -38,7 +38,8 @@ services:
     cap_add:
       - NET_ADMIN
     ports:
-      - "8080:8080"
+    - "8080:8080"
+    - "9000:9000"
     networks:
       client-net:
         ipv4_address: 10.10.1.2
