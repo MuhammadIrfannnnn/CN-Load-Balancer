@@ -1,0 +1,338 @@
+const API = "";
+
+let requestChart;
+let responseChart;
+
+// Backend addresses
+const BACKENDS = [
+    "http://10.10.2.11:8080",
+    "http://10.10.2.12:8080",
+    "http://10.10.2.13:8080"
+];
+
+
+// Initialize charts
+function initializeCharts() {
+
+    requestChart = new Chart(
+        document.getElementById("requestChart"),
+        {
+            type: "doughnut",
+            data: {
+                labels: ["Backend 1", "Backend 2", "Backend 3"],
+                datasets: [{
+                    data: [0, 0, 0],
+                    backgroundColor: [
+                        "#38bdf8",
+                        "#818cf8",
+                        "#22c55e"
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true
+            }
+        }
+    );
+
+
+    responseChart = new Chart(
+        document.getElementById("responseChart"),
+        {
+            type: "bar",
+            data: {
+                labels: ["Backend 1", "Backend 2", "Backend 3"],
+                datasets: [{
+                    label: "Response Time (ms)",
+                    data: [0, 0, 0],
+                    backgroundColor: "#38bdf8",
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        }
+    );
+}
+
+
+// Fetch data from API
+async function fetchDashboardData() {
+
+    try {
+
+        const [adminResponse, metricsResponse] =
+            await Promise.all([
+                fetch(`${API}/admin`),
+                fetch(`${API}/metrics`)
+            ]);
+
+        if (!adminResponse.ok || !metricsResponse.ok) {
+            throw new Error("API request failed");
+        }
+
+        const admin = await adminResponse.json();
+        const metrics = await metricsResponse.json();
+
+        updateDashboard(admin, metrics);
+
+        document.querySelector(
+            ".connection-status"
+        ).innerHTML =
+            '<span class="status-dot"></span> Connected';
+
+    } catch (error) {
+
+        console.error("Dashboard error:", error);
+
+        document.querySelector(
+            ".connection-status"
+        ).textContent = "Connection Error";
+    }
+}
+
+
+// Update dashboard values
+function updateDashboard(admin, metrics) {
+
+    document.getElementById("totalRequests").textContent =
+        metrics.total_requests.toLocaleString();
+
+    document.getElementById("healthyBackends").textContent =
+        `${admin.healthy_backends.length} / 3`;
+
+    const algorithms = {
+        round_robin: "Round Robin",
+        weighted_round_robin: "Weighted RR",
+        least_connections: "Least Connections"
+    };
+
+    document.getElementById("currentAlgorithm").textContent =
+        algorithms[admin.algorithm] || admin.algorithm;
+
+    document.getElementById("adaptiveStatus").textContent =
+        admin.adaptive_enabled ? "Enabled" : "Disabled";
+
+    document.getElementById("algorithm").value =
+        admin.algorithm;
+
+    document.getElementById("adaptiveToggle").checked =
+        admin.adaptive_enabled;
+
+    updateBackendCards(admin, metrics);
+
+    updateCharts(metrics);
+}
+
+
+// Backend health cards
+function updateBackendCards(admin, metrics) {
+
+    const container = document.getElementById("backendList");
+
+    container.innerHTML = "";
+
+    BACKENDS.forEach((backend, index) => {
+
+        const healthy =
+            admin.healthy_backends.includes(backend);
+
+        const requests =
+            metrics.backend_request_counts[backend] || 0;
+
+        const responseTime =
+            (metrics.backend_response_times[backend] || 0) * 1000;
+
+        const card = document.createElement("div");
+
+        card.className = "backend-card";
+
+        const title = document.createElement("h3");
+        title.textContent = `Backend ${index + 1}`;
+
+        const address = document.createElement("p");
+        address.textContent = backend;
+
+        const status = document.createElement("p");
+        status.className = healthy
+            ? "backend-healthy"
+            : "backend-unhealthy";
+
+        status.textContent = healthy ? "● Healthy" : "● Unhealthy";
+
+        const requestInfo = document.createElement("p");
+        requestInfo.textContent = `Requests: ${requests}`;
+
+        const timeInfo = document.createElement("p");
+        timeInfo.textContent =
+            `Average Response: ${responseTime.toFixed(2)} ms`;
+
+        card.append(
+            title,
+            address,
+            status,
+            requestInfo,
+            timeInfo
+        );
+
+        container.appendChild(card);
+    });
+}
+
+
+// Update charts
+function updateCharts(metrics) {
+
+    const counts = BACKENDS.map(
+        backend => metrics.backend_request_counts[backend] || 0
+    );
+
+    const times = BACKENDS.map(
+        backend =>
+            (metrics.backend_response_times[backend] || 0) * 1000
+    );
+
+    requestChart.data.datasets[0].data = counts;
+    responseChart.data.datasets[0].data = times;
+
+    requestChart.update();
+    responseChart.update();
+}
+
+
+// Change algorithm
+document.getElementById("applyAlgorithm")
+    .addEventListener("click", async () => {
+
+        const algorithm =
+            document.getElementById("algorithm").value;
+
+        try {
+
+            const response = await fetch(
+                `${API}/admin/algorithm`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ algorithm })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Update failed");
+            }
+
+            alert(result.message);
+
+            fetchDashboardData();
+
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+
+
+// Enable or disable adaptive balancing
+document.getElementById("applyAdaptive")
+    .addEventListener("click", async () => {
+
+        const enabled =
+            document.getElementById("adaptiveToggle").checked;
+
+        try {
+
+            const response = await fetch(
+                `${API}/admin/adaptive`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ enabled })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Update failed");
+            }
+
+            alert(result.message);
+
+            fetchDashboardData();
+
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+
+    // Apply manual backend weights
+document.getElementById("applyWeights")
+    .addEventListener("click", async () => {
+
+        const weights = {
+            "http://10.10.2.11:8080":
+                Number(document.getElementById("backend1Weight").value),
+
+            "http://10.10.2.12:8080":
+                Number(document.getElementById("backend2Weight").value),
+
+            "http://10.10.2.13:8080":
+                Number(document.getElementById("backend3Weight").value)
+        };
+
+        const message = document.getElementById("weightMessage");
+
+        if (Object.values(weights).some(
+            weight => !Number.isInteger(weight) || weight < 1 || weight > 100
+        )) {
+            message.textContent = "Enter whole numbers between 1 and 100.";
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API}/admin/weights`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ weights })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Weight update failed");
+            }
+
+            message.textContent = result.message;
+            message.style.color = "#22c55e";
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#ef4444";
+        }
+    });
+
+
+// Start dashboard
+initializeCharts();
+
+fetchDashboardData();
+
+// Refresh metrics every 2 seconds
+setInterval(fetchDashboardData, 2000);

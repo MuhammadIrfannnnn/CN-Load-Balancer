@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src/ ./src/
 
+COPY frontend/ ./frontend/
+
 EXPOSE 8080 9000
 
 CMD ["python", "-u", "src/load_balancer.py"]

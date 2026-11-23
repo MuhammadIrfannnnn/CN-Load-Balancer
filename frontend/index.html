@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Load Balancer Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+    <div class="dashboard">
+
+        <aside class="sidebar">
+            <h2>CN Load Balancer</h2>
+
+            <nav>
+                <a href="#overview">Overview</a>
+                <a href="#backends">Backends</a>
+                <a href="#traffic">Traffic Analytics</a>
+                <a href="#settings">Settings</a>
+            </nav>
+
+            <div class="sidebar-status">
+                <span class="status-dot"></span>
+                System Online
+            </div>
+        </aside>
+
+
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <h1>Load Balancer Dashboard</h1>
+                    <p>Monitor and manage your traffic distribution</p>
+                </div>
+
+                <div class="connection-status">
+                    <span class="status-dot"></span>
+                    Connected
+                </div>
+            </header>
+
+
+            <section id="overview" class="stats-grid">
+
+                <div class="stat-card">
+                    <p>Total Requests</p>
+                    <h2 id="totalRequests">0</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Healthy Backends</p>
+                    <h2 id="healthyBackends">0 / 3</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Current Algorithm</p>
+                    <h2 id="currentAlgorithm">Round Robin</h2>
+                </div>
+
+                <div class="stat-card">
+                    <p>Adaptive Mode</p>
+                    <h2 id="adaptiveStatus">Disabled</h2>
+                </div>
+
+            </section>
+
+
+            <section id="backends" class="panel">
+                <h2>Backend Health</h2>
+
+                <div id="backendList" class="backend-grid">
+                    Loading backend information...
+                </div>
+            </section>
+
+
+            <section id="traffic" class="charts-grid">
+
+                <div class="panel">
+                    <h2>Request Distribution</h2>
+                    <canvas id="requestChart"></canvas>
+                </div>
+
+                <div class="panel">
+                    <h2>Backend Response Times</h2>
+                    <canvas id="responseChart"></canvas>
+                </div>
+
+            </section>
+
+
+            <section id="settings" class="panel">
+                <h2>Load Balancer Controls</h2>
+
+                <label for="algorithm">Select Algorithm</label>
+
+                <select id="algorithm">
+                    <option value="round_robin">Round Robin</option>
+                    <option value="weighted_round_robin">Weighted Round Robin</option>
+                    <option value="least_connections">Least Connections</option>
+                </select>
+
+                <button id="applyAlgorithm">Apply Algorithm</button>
+
+                <div class="adaptive-control">
+                    <label for="adaptiveToggle">Adaptive Load Balancing</label>
+                    <input type="checkbox" id="adaptiveToggle">
+                </div>
+
+                <button id="applyAdaptive">Update Adaptive Mode</button>
+                <hr>
+
+                <h3>Manual Backend Weights</h3>
+
+                <div class="weight-control">
+                    <label for="backend1Weight">Backend 1 (10.10.2.11)</label>
+                    <input type="number" id="backend1Weight" min="1" max="100" value="1">
+                </div>
+
+                <div class="weight-control">
+                    <label for="backend2Weight">Backend 2 (10.10.2.12)</label>
+                    <input type="number" id="backend2Weight" min="1" max="100" value="1">
+                </div>
+
+                <div class="weight-control">
+                    <label for="backend3Weight">Backend 3 (10.10.2.13)</label>
+                    <input type="number" id="backend3Weight" min="1" max="100" value="1">
+                </div>
+
+                <button id="applyWeights">Apply Backend Weights</button>
+
+                <p id="weightMessage"></p>
+
+            </section>
+
+            <footer>
+                Computer Networks Project | Software Load Balancer
+            </footer>
+
+        </main>
+
+    </div>
+
+    <script src="/static/script.js"></script>
+
+</body>
+</html>

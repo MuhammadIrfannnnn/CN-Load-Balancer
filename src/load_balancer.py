@@ -1,3 +1,4 @@
+from pathlib import Path
 from itertools import count
 import asyncio
 from aiohttp import web, ClientSession, ClientError
@@ -20,6 +21,9 @@ except ImportError:
 
 PORT = 8080
 ADMIN_PORT = 9000
+
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
 counter = count()
 
 total_requests = 0
@@ -319,12 +323,21 @@ async def metrics(request):
 
 admin_app = web.Application()
 
+async def dashboard(request):
+    return web.FileResponse(FRONTEND_DIR / "index.html")
+
 admin_app.router.add_get("/metrics", metrics)
 admin_app.router.add_get("/admin", admin_status)
 admin_app.router.add_post("/admin/algorithm", admin_set_algorithm)
 admin_app.router.add_post("/admin/adaptive", admin_set_adaptive)
 admin_app.router.add_post("/admin/weights", admin_set_weights)
 admin_app.router.add_get("/admin/weights", admin_get_weights)
+admin_app.router.add_get("/", dashboard)
+admin_app.router.add_static(
+    "/static/",
+    path=FRONTEND_DIR,
+    show_index=False
+)
 
 
 async def start_session(app):
