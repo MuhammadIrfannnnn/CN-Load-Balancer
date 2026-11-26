@@ -329,8 +329,37 @@ document.getElementById("applyWeights")
     });
 
 
+// Load saved backend weights when dashboard opens
+async function loadSavedWeights() {
+    try {
+        const response = await fetch(`${API}/admin/weights`);
+
+        if (!response.ok) {
+            throw new Error("Could not load saved weights");
+        }
+
+        const result = await response.json();
+        const weights = result.weights;
+
+        document.getElementById("backend1Weight").value =
+            weights["http://10.10.2.11:8080"];
+
+        document.getElementById("backend2Weight").value =
+            weights["http://10.10.2.12:8080"];
+
+        document.getElementById("backend3Weight").value =
+            weights["http://10.10.2.13:8080"];
+
+    } catch (error) {
+        console.error("Weight loading error:", error);
+    }
+}
+
+
 // Start dashboard
 initializeCharts();
+
+loadSavedWeights();
 
 fetchDashboardData();
 

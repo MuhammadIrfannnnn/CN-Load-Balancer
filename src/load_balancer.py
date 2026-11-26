@@ -2,6 +2,7 @@ from pathlib import Path
 from itertools import count
 import asyncio
 from aiohttp import web, ClientSession, ClientError
+import json
 try:
     from .health_checker import (
         BACKENDS,
@@ -24,6 +25,8 @@ ADMIN_PORT = 9000
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
+WEIGHTS_FILE = Path(__file__).resolve().parent.parent / "configs" / "load-balancer" / "backend_weights.json"
+
 counter = count()
 
 total_requests = 0
@@ -37,6 +40,43 @@ current_algorithm = "round_robin"
 backend_weights = {
     backend: 1 for backend in BACKENDS
 }
+
+def load_backend_weights():
+    try:
+        if WEIGHTS_FILE.exists():
+            with WEIGHTS_FILE.open("r", encoding="utf-8") as file:
+                saved_weights = json.load(file)
+
+            if not isinstance(saved_weights, dict):
+                return
+
+            for backend, weight in saved_weights.items():
+                if (
+                    backend in BACKENDS
+                    and isinstance(weight, int)
+                    and not isinstance(weight, bool)
+                    and weight >= 1
+                ):
+                    backend_weights[backend] = weight
+
+            print("Loaded saved backend weights:", backend_weights)
+
+    except (OSError, json.JSONDecodeError) as error:
+        print("Could not load backend weights:", error)
+
+
+def save_backend_weights():
+    WEIGHTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    temp_file = WEIGHTS_FILE.with_suffix(".tmp")
+
+    with temp_file.open("w", encoding="utf-8") as file:
+        json.dump(backend_weights, file, indent=4)
+
+    temp_file.replace(WEIGHTS_FILE)
+
+
+load_backend_weights()
 
 adaptive_weights = {
     backend: 1 for backend in BACKENDS
@@ -287,6 +327,13 @@ async def admin_set_weights(request):
             )
 
     backend_weights.update(weights)
+    try:
+        save_backend_weights()
+    except OSError as error:
+        return web.json_response(
+            {"error": f"Could not save weights: {error}"},
+            status=500
+        )
 
     return web.json_response({
         "message": "Backend weights updated successfully",
