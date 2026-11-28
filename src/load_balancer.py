@@ -9,7 +9,8 @@ try:
         monitor_backends,
         healthy_backends,
         record_passive_failure,
-        record_passive_success
+        record_passive_success,
+        get_backend_uptime
     )
 except ImportError:
     from health_checker import (
@@ -17,7 +18,8 @@ except ImportError:
         monitor_backends,
         healthy_backends,
         record_passive_failure,
-        record_passive_success
+        record_passive_success,
+        get_backend_uptime
     )
 
 PORT = 8080
@@ -366,7 +368,8 @@ async def metrics(request):
         "backend_request_counts": backend_request_counts,
         "active_connections": active_connections,
         "backend_response_times": backend_response_times,
-        "backend_response_samples": backend_response_samples
+        "backend_response_samples": backend_response_samples,
+        "backend_uptime": get_backend_uptime()
     })
 
 admin_app = web.Application()

@@ -170,6 +170,12 @@ function updateBackendCards(admin, metrics) {
 
         const responseTime =
             (metrics.backend_response_times[backend] || 0) * 1000;
+        
+        const uptime =
+            metrics.backend_uptime[backend]?.uptime_percentage || 0;
+
+        const uptimeSeconds =
+            metrics.backend_uptime[backend]?.uptime_seconds || 0;
 
         const card = document.createElement("div");
 
@@ -197,6 +203,14 @@ function updateBackendCards(admin, metrics) {
         const timeInfo = document.createElement("p");
         timeInfo.textContent =
             `Average Response: ${responseTime.toFixed(2)} ms`;
+        
+        const uptimeInfo = document.createElement("p");
+        uptimeInfo.textContent =
+            `Uptime: ${uptime.toFixed(2)}%`;
+
+        const uptimeDurationInfo = document.createElement("p");
+        uptimeDurationInfo.textContent =
+            `Healthy Time: ${uptimeSeconds.toFixed(2)} seconds`;
 
         card.append(
             title,
@@ -204,7 +218,9 @@ function updateBackendCards(admin, metrics) {
             status,
             requestInfo,
             connectionInfo,
-            timeInfo
+            timeInfo,
+            uptimeInfo,
+            uptimeDurationInfo
         );
 
         container.appendChild(card);
