@@ -175,6 +175,17 @@ body {
     color: #ef4444 !important;
 }
 
+.backend-alert {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid #ef4444;
+    color: #ef4444;
+    padding: 14px;
+    margin: 15px 0;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 14px;
+}
+
 /* Charts */
 
 .charts-grid {

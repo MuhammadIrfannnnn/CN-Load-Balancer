@@ -129,8 +129,24 @@ function updateDashboard(admin, metrics) {
         admin.adaptive_enabled;
 
     updateBackendCards(admin, metrics);
+    updateBackendAlert(admin);
 
     updateCharts(metrics);
+}
+
+// Display warnings for unhealthy backends
+function updateBackendAlert(admin) {
+    const alert = document.getElementById("backendAlert");
+    const unhealthy = admin.unhealthy_backends || [];
+
+    if (unhealthy.length > 0) {
+        alert.style.display = "block";
+        alert.textContent =
+            `WARNING: ${unhealthy.length} backend(s) unhealthy: ${unhealthy.join(", ")}`;
+    } else {
+        alert.style.display = "none";
+        alert.textContent = "";
+    }
 }
 
 
@@ -148,6 +164,9 @@ function updateBackendCards(admin, metrics) {
 
         const requests =
             metrics.backend_request_counts[backend] || 0;
+
+        const connections =
+            metrics.active_connections[backend] || 0;
 
         const responseTime =
             (metrics.backend_response_times[backend] || 0) * 1000;
@@ -172,6 +191,9 @@ function updateBackendCards(admin, metrics) {
         const requestInfo = document.createElement("p");
         requestInfo.textContent = `Requests: ${requests}`;
 
+        const connectionInfo = document.createElement("p");
+        connectionInfo.textContent = `Active Connections: ${connections}`;
+
         const timeInfo = document.createElement("p");
         timeInfo.textContent =
             `Average Response: ${responseTime.toFixed(2)} ms`;
@@ -181,6 +203,7 @@ function updateBackendCards(admin, metrics) {
             address,
             status,
             requestInfo,
+            connectionInfo,
             timeInfo
         );
 

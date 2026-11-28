@@ -364,6 +364,7 @@ async def metrics(request):
             set(BACKENDS) - healthy_backends
         ),
         "backend_request_counts": backend_request_counts,
+        "active_connections": active_connections,
         "backend_response_times": backend_response_times,
         "backend_response_samples": backend_response_samples
     })
