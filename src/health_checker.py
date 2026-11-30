@@ -89,6 +89,47 @@ def record_passive_success(backend):
     passive_failure_counts[backend] = 0
 
 
+def register_backend(backend):
+    if backend in BACKENDS:
+        return False
+
+    BACKENDS.append(backend)
+
+    now = time.monotonic()
+    backend_healthy_since[backend] = now
+    backend_total_uptime[backend] = 0.0
+    backend_status_since[backend] = now
+    failure_counts[backend] = 0
+    success_counts[backend] = 0
+    passive_failure_counts[backend] = 0
+
+    # New backends must pass the recovery threshold before receiving traffic.
+    return True
+
+
+def unregister_backend(backend):
+    if backend not in BACKENDS:
+        return False
+
+    if backend in healthy_backends:
+        mark_backend_unhealthy(backend)
+
+    BACKENDS.remove(backend)
+    healthy_backends.discard(backend)
+
+    for state in (
+        backend_healthy_since,
+        backend_total_uptime,
+        backend_status_since,
+        failure_counts,
+        success_counts,
+        passive_failure_counts
+    ):
+        state.pop(backend, None)
+
+    return True
+
+
 async def check_backend(session, backend):
     try:
         async with session.get(
@@ -111,8 +152,11 @@ async def monitor_backends():
 
     async with ClientSession(timeout=timeout) as session:
         while True:
-            for backend in BACKENDS:
+            for backend in list(BACKENDS):
                 is_healthy = await check_backend(session, backend)
+
+                if backend not in BACKENDS:
+                    continue
 
                 if is_healthy:
                     failure_counts[backend] = 0

@@ -1,5 +1,8 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 from itertools import count
+from collections import deque
+import time
 import asyncio
 from aiohttp import web, ClientSession, ClientError
 import json
@@ -10,7 +13,9 @@ try:
         healthy_backends,
         record_passive_failure,
         record_passive_success,
-        get_backend_uptime
+        get_backend_uptime,
+        register_backend,
+        unregister_backend
     )
 except ImportError:
     from health_checker import (
@@ -19,7 +24,9 @@ except ImportError:
         healthy_backends,
         record_passive_failure,
         record_passive_success,
-        get_backend_uptime
+        get_backend_uptime,
+        register_backend,
+        unregister_backend
     )
 
 PORT = 8080
@@ -32,6 +39,8 @@ WEIGHTS_FILE = Path(__file__).resolve().parent.parent / "configs" / "load-balanc
 counter = count()
 
 total_requests = 0
+metrics_start_time = time.monotonic()
+latency_samples = deque(maxlen=10000)
 
 backend_request_counts = {
     backend: 0 for backend in BACKENDS
@@ -97,6 +106,7 @@ backend_response_samples = {
 }
 
 SESSION_COOKIE = "LB_BACKEND"
+DRAINING_BACKENDS = set()
 
 ADAPTIVE_ENABLED = False
 ADAPTIVE_UPDATE_INTERVAL = 5
@@ -139,7 +149,7 @@ def update_adaptive_weights(available_backends):
 async def adaptive_weight_monitor():
     while True:
         if ADAPTIVE_ENABLED:
-            available_backends = sorted(healthy_backends)
+            available_backends = sorted(healthy_backends - DRAINING_BACKENDS)
             update_adaptive_weights(available_backends)
 
         await asyncio.sleep(ADAPTIVE_UPDATE_INTERVAL)
@@ -185,81 +195,103 @@ def select_backend(available_backends):
 async def proxy(request):
     global total_requests
     total_requests += 1
-    available_backends = sorted(healthy_backends)
+
+    available_backends = sorted(healthy_backends - DRAINING_BACKENDS)
 
     if not available_backends:
         return web.json_response(
             {"error": "No healthy backends available"},
             status=503
         )
+
     session_backend = request.cookies.get(SESSION_COOKIE)
+
     if session_backend in available_backends:
-        backend_url = session_backend
+        first_backend = session_backend
     else:
-        backend_url = select_backend(available_backends)
-    backend_request_counts[backend_url] += 1
-    active_connections[backend_url] += 1
-    target_url = backend_url + str(request.rel_url)
+        first_backend = select_backend(available_backends)
 
-    request_start_time = asyncio.get_running_loop().time()
+    # Retry only GET requests, which are safe to repeat.
+    max_attempts = len(available_backends) if request.method == "GET" else 1
+    attempted = set()
+    body_data = await request.read()
 
-    try:
-        async with request.app["session"].request(
-            method=request.method,
-            url=target_url,
-            headers={
-                key: value
-                for key, value in request.headers.items()
-                if key.lower() not in ("host", "connection")
-            },
-            data=await request.read(),
-            allow_redirects=False
-        ) as response:
-
-            body = await response.read()
-
-            elapsed = asyncio.get_running_loop().time() - request_start_time
-
-            samples = backend_response_samples[backend_url]
-
-            backend_response_times[backend_url] = (
-                (backend_response_times[backend_url] * samples + elapsed)
-                / (samples + 1)
+    for attempt in range(max_attempts):
+        if attempt == 0:
+            backend_url = first_backend
+        else:
+            remaining = sorted(
+                (healthy_backends - DRAINING_BACKENDS) - attempted
             )
+            if not remaining:
+                break
+            backend_url = select_backend(remaining)
 
-            backend_response_samples[backend_url] = samples + 1
+        attempted.add(backend_url)
+        backend_request_counts[backend_url] += 1
+        active_connections[backend_url] += 1
+        target_url = backend_url + str(request.rel_url)
+        request_start_time = asyncio.get_running_loop().time()
 
-            record_passive_success(backend_url)
-
-            proxy_response = web.Response(
-                body=body,
-                status=response.status,
+        try:
+            async with request.app["session"].request(
+                method=request.method,
+                url=target_url,
                 headers={
                     key: value
-                    for key, value in response.headers.items()
-                    if key.lower() not in ("transfer-encoding", "connection")
-                }
-            )
+                    for key, value in request.headers.items()
+                    if key.lower() not in ("host", "connection")
+                },
+                data=body_data,
+                allow_redirects=False
+            ) as response:
 
-            proxy_response.set_cookie(
-                SESSION_COOKIE,
-                backend_url,
-                httponly=True,
-                samesite="Lax"
-            )
+                response_body = await response.read()
+                elapsed = (
+                    asyncio.get_running_loop().time() - request_start_time
+                )
 
-            return proxy_response
+                latency_samples.append(elapsed)
 
-    except (ClientError, asyncio.TimeoutError):
-        record_passive_failure(backend_url)
+                samples = backend_response_samples[backend_url]
+                backend_response_times[backend_url] = (
+                    (backend_response_times[backend_url] * samples + elapsed)
+                    / (samples + 1)
+                )
+                backend_response_samples[backend_url] = samples + 1
 
-        return web.json_response(
-            {"error": "Backend unavailable"},
-            status=502
-        )
+                record_passive_success(backend_url)
 
-    finally:
-        active_connections[backend_url] -= 1
+                proxy_response = web.Response(
+                    body=response_body,
+                    status=response.status,
+                    headers={
+                        key: value
+                        for key, value in response.headers.items()
+                        if key.lower() not in (
+                            "transfer-encoding", "connection"
+                        )
+                    }
+                )
+
+                proxy_response.set_cookie(
+                    SESSION_COOKIE,
+                    backend_url,
+                    httponly=True,
+                    samesite="Lax"
+                )
+                return proxy_response
+
+        except (ClientError, asyncio.TimeoutError):
+            record_passive_failure(backend_url)
+
+        finally:
+            active_connections[backend_url] -= 1
+
+    return web.json_response(
+        {"error": "Backend unavailable"},
+        status=502
+    )
 
 
 async def admin_set_algorithm(request):
@@ -342,6 +374,134 @@ async def admin_set_weights(request):
         "weights": backend_weights
     })
 
+async def admin_add_backend(request):
+    data = await request.json()
+    backend = data.get("backend")
+
+    if not isinstance(backend, str):
+        return web.json_response({"error": "backend must be a URL"}, status=400)
+
+    try:
+        parsed = urlsplit(backend)
+        valid = (
+            parsed.scheme in ("http", "https")
+            and parsed.hostname
+            and parsed.port != 0
+            and parsed.path in ("", "/")
+            and not parsed.username
+            and not parsed.password
+            and not parsed.query
+            and not parsed.fragment
+        )
+    except ValueError:
+        valid = False
+
+    if not valid:
+        return web.json_response({"error": "Invalid backend URL"}, status=400)
+
+    backend = backend.rstrip("/")
+    if backend in BACKENDS:
+        return web.json_response({"error": "Backend already exists"}, status=409)
+
+    register_backend(backend)
+    backend_request_counts[backend] = 0
+    backend_weights[backend] = 1
+    adaptive_weights[backend] = 1
+    active_connections[backend] = 0
+    backend_response_times[backend] = 0.0
+    backend_response_samples[backend] = 0
+
+    try:
+        save_backend_weights()
+    except OSError as error:
+        return web.json_response({"error": str(error)}, status=500)
+
+    return web.json_response({
+        "message": "Backend added",
+        "backend": backend
+    }, status=201)
+
+
+async def admin_drain_backend(request):
+    data = await request.json()
+    backend = data.get("backend")
+
+    if backend not in BACKENDS:
+        return web.json_response({"error": "Unknown backend"}, status=404)
+
+    if len(healthy_backends - DRAINING_BACKENDS) <= 1 and backend in healthy_backends:
+        return web.json_response(
+            {"error": "Cannot drain the last available healthy backend"},
+            status=409
+        )
+
+    DRAINING_BACKENDS.add(backend)
+
+    return web.json_response({
+        "message": "Backend draining: no new requests will be assigned",
+        "backend": backend,
+        "active_connections": active_connections[backend]
+    })
+
+
+async def admin_undrain_backend(request):
+    data = await request.json()
+    backend = data.get("backend")
+
+    if backend not in BACKENDS:
+        return web.json_response({"error": "Unknown backend"}, status=404)
+
+    DRAINING_BACKENDS.discard(backend)
+
+    return web.json_response({
+        "message": "Backend returned to normal traffic",
+        "backend": backend
+    })
+
+
+async def admin_remove_backend(request):
+    data = await request.json()
+    backend = data.get("backend")
+
+    if backend not in BACKENDS:
+        return web.json_response({"error": "Unknown backend"}, status=404)
+
+    if active_connections[backend] > 0:
+        return web.json_response({
+            "error": "Backend has active connections; drain it and retry",
+            "active_connections": active_connections[backend]
+        }, status=409)
+
+    if len(BACKENDS) <= 1:
+        return web.json_response(
+            {"error": "Cannot remove the last configured backend"},
+            status=409
+        )
+
+    unregister_backend(backend)
+    DRAINING_BACKENDS.discard(backend)
+
+    for state in (
+        backend_request_counts,
+        backend_weights,
+        adaptive_weights,
+        active_connections,
+        backend_response_times,
+        backend_response_samples
+    ):
+        state.pop(backend, None)
+
+    try:
+        save_backend_weights()
+    except OSError as error:
+        return web.json_response({"error": str(error)}, status=500)
+
+    return web.json_response({
+        "message": "Backend removed",
+        "backend": backend
+    })
+
+
 async def admin_status(request):
     return web.json_response({
         "service": "Load Balancer",
@@ -351,14 +511,28 @@ async def admin_status(request):
         "adaptive_weights": adaptive_weights,
         "total_requests": total_requests,
         "healthy_backends": sorted(healthy_backends),
+        "draining_backends": sorted(DRAINING_BACKENDS),
         "unhealthy_backends": sorted(
             set(BACKENDS) - healthy_backends
         )
     })
 
 async def metrics(request):
+    elapsed_time = max(time.monotonic() - metrics_start_time, 0.001)
+    sorted_latencies = sorted(latency_samples)
+
+    def percentile(values, percent):
+        if not values:
+            return 0.0
+        index = round((len(values) - 1) * percent)
+        return round(values[index] * 1000, 3)
+
     return web.json_response({
         "total_requests": total_requests,
+        "requests_per_second": round(total_requests / elapsed_time, 3),
+        "latency_p50_ms": percentile(sorted_latencies, 0.50),
+        "latency_p95_ms": percentile(sorted_latencies, 0.95),
+        "latency_sample_count": len(sorted_latencies),
         "adaptive_enabled": ADAPTIVE_ENABLED,
         "adaptive_weights": adaptive_weights,
         "healthy_backends": sorted(healthy_backends),
@@ -434,6 +608,10 @@ async def dashboard(request):
 
 admin_app.router.add_get("/metrics", metrics)
 admin_app.router.add_get("/admin", admin_status)
+admin_app.router.add_post("/admin/backends/add", admin_add_backend)
+admin_app.router.add_post("/admin/backends/drain", admin_drain_backend)
+admin_app.router.add_post("/admin/backends/undrain", admin_undrain_backend)
+admin_app.router.add_post("/admin/backends/remove", admin_remove_backend)
 admin_app.router.add_post("/admin/algorithm", admin_set_algorithm)
 admin_app.router.add_post("/admin/adaptive", admin_set_adaptive)
 admin_app.router.add_post("/admin/weights", admin_set_weights)
