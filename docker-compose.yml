@@ -33,6 +33,9 @@ services:
         ipv4_address: 10.10.2.13
     restart: unless-stopped
   load-balancer:
+    build:
+      context: .
+      dockerfile: Dockerfile.lb
     image: cn-load-balancer:1.0
     container_name: Load-Balancer
     cap_add:
@@ -53,6 +56,11 @@ services:
       - backend3
     restart: unless-stopped
   load-generator:
+    build:
+      context: .
+      dockerfile: Dockerfile.loadgen
+    cap_add:
+      - NET_ADMIN
     image: cn-loadgen:1.1
     container_name: Load-Generator
     networks:

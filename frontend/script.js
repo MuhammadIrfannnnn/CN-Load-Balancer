@@ -506,12 +506,148 @@ document.getElementById("stopTraffic")
         }
     });
 
+// Network Simulator controls
+const NETWORK_PROFILES = {
+    normal: { delay: 0, loss: 0, bandwidth: 1000 },
+    good: { delay: 20, loss: 0, bandwidth: 50 },
+    moderate: { delay: 100, loss: 2, bandwidth: 10 },
+    poor: { delay: 200, loss: 5, bandwidth: 2 }
+};
+
+function updateNetworkInputs() {
+    const profile = document.getElementById("networkProfile").value;
+    const custom = profile === "custom";
+
+    ["networkDelay", "networkLoss", "networkBandwidth"].forEach(id => {
+        document.getElementById(id).disabled = !custom;
+    });
+
+    if (NETWORK_PROFILES[profile]) {
+        const settings = NETWORK_PROFILES[profile];
+
+        document.getElementById("networkDelay").value = settings.delay;
+        document.getElementById("networkLoss").value = settings.loss;
+        document.getElementById("networkBandwidth").value = settings.bandwidth;
+    }
+}
+
+async function refreshNetworkStatus(syncControls = false) {
+    const status = document.getElementById("networkStatus");
+
+    try {
+        const response = await fetch(`${API}/admin/network/status`);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Could not retrieve network status");
+        }
+
+        if (syncControls) {
+            document.getElementById("networkProfile").value = data.profile;
+            updateNetworkInputs();
+
+            if (data.profile === "custom") {
+                document.getElementById("networkDelay").value = data.delay;
+                document.getElementById("networkLoss").value = data.loss;
+                document.getElementById("networkBandwidth").value = data.bandwidth;
+            }
+        }
+
+        status.textContent = data.active
+            ? `● ${data.profile.toUpperCase()} | Delay: ${data.delay} ms | Loss: ${data.loss}% | Bandwidth: ${data.bandwidth} Mbps`
+            : "● Normal network — No delay, packet loss, or bandwidth limit";
+
+        status.style.color = data.active ? "#f59e0b" : "#22c55e";
+
+    } catch (error) {
+        status.textContent = error.message;
+        status.style.color = "#ef4444";
+    }
+}
+
+document.getElementById("networkProfile")
+    .addEventListener("change", updateNetworkInputs);
+
+document.getElementById("applyNetwork")
+    .addEventListener("click", async () => {
+        const profile = document.getElementById("networkProfile").value;
+        const status = document.getElementById("networkStatus");
+
+        const delay = Number(document.getElementById("networkDelay").value);
+        const loss = Number(document.getElementById("networkLoss").value);
+        const bandwidth = Number(document.getElementById("networkBandwidth").value);
+
+        if (
+            profile === "custom" &&
+            (
+                !Number.isInteger(delay) || delay < 0 || delay > 300 ||
+                !Number.isFinite(loss) || loss < 0 || loss > 10 ||
+                !Number.isInteger(bandwidth) || bandwidth < 1 || bandwidth > 1000
+            )
+        ) {
+            status.textContent = "Invalid settings. Check the allowed ranges.";
+            status.style.color = "#ef4444";
+            return;
+        }
+
+        const payload = profile === "custom"
+            ? { profile, delay, loss, bandwidth }
+            : { profile };
+
+        try {
+            const response = await fetch(`${API}/admin/network/apply`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not apply network conditions");
+            }
+
+            await refreshNetworkStatus(true);
+
+        } catch (error) {
+            status.textContent = error.message;
+            status.style.color = "#ef4444";
+        }
+    });
+
+document.getElementById("resetNetwork")
+    .addEventListener("click", async () => {
+        const status = document.getElementById("networkStatus");
+
+        try {
+            const response = await fetch(`${API}/admin/network/reset`, {
+                method: "POST"
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not reset network");
+            }
+
+            document.getElementById("networkProfile").value = "normal";
+            updateNetworkInputs();
+            await refreshNetworkStatus(true);
+
+        } catch (error) {
+            status.textContent = error.message;
+            status.style.color = "#ef4444";
+        }
+    });
+
+
 // Start dashboard
 initializeCharts();
 
 loadSavedWeights();
 
 refreshTrafficStatus();
+refreshNetworkStatus(true);
 
 fetchDashboardData();
 
@@ -519,3 +655,4 @@ fetchDashboardData();
 setInterval(fetchDashboardData, 2000);
 // Refresh traffic generator status every second
 setInterval(refreshTrafficStatus, 1000);
+setInterval(refreshNetworkStatus, 2000);

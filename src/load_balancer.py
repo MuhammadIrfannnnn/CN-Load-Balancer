@@ -406,6 +406,27 @@ async def admin_traffic_status(request):
     return await loadgen_request(request, "GET", "/status")
 
 
+async def admin_network_status(request):
+    return await loadgen_request(request, "GET", "/network/status")
+
+
+async def admin_network_profiles(request):
+    return await loadgen_request(request, "GET", "/network/profiles")
+
+
+async def admin_network_apply(request):
+    try:
+        data = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    return await loadgen_request(request, "POST", "/network/apply", data)
+
+
+async def admin_network_reset(request):
+    return await loadgen_request(request, "POST", "/network/reset")
+
+
 admin_app = web.Application()
 
 async def dashboard(request):
@@ -420,6 +441,10 @@ admin_app.router.add_get("/admin/weights", admin_get_weights)
 admin_app.router.add_post("/admin/traffic/start", admin_traffic_start)
 admin_app.router.add_post("/admin/traffic/stop", admin_traffic_stop)
 admin_app.router.add_get("/admin/traffic/status", admin_traffic_status)
+admin_app.router.add_get("/admin/network/status", admin_network_status)
+admin_app.router.add_get("/admin/network/profiles", admin_network_profiles)
+admin_app.router.add_post("/admin/network/apply", admin_network_apply)
+admin_app.router.add_post("/admin/network/reset", admin_network_reset)
 admin_app.router.add_get("/", dashboard)
 admin_app.router.add_static(
     "/static/",
