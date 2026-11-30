@@ -52,6 +52,14 @@ services:
       - backend2
       - backend3
     restart: unless-stopped
+  load-generator:
+    image: cn-loadgen:1.1
+    container_name: Load-Generator
+    networks:
+      client-net:
+        ipv4_address: 10.10.1.10
+    restart: unless-stopped
+
   haproxy:
     image: haproxy:3.0-alpine
     container_name: HAProxy

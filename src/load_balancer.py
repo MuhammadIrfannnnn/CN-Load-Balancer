@@ -372,6 +372,40 @@ async def metrics(request):
         "backend_uptime": get_backend_uptime()
     })
 
+async def loadgen_request(request, method, endpoint, payload=None):
+    url = f"http://10.10.1.10:9100{endpoint}"
+
+    try:
+        async with request.app["session"].request(
+            method, url, json=payload
+        ) as response:
+            data = await response.json()
+            return web.json_response(data, status=response.status)
+
+    except (ClientError, asyncio.TimeoutError):
+        return web.json_response(
+            {"error": "Load Generator is unavailable"},
+            status=502
+        )
+
+
+async def admin_traffic_start(request):
+    try:
+        data = await request.json()
+    except (ValueError, json.JSONDecodeError):
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    return await loadgen_request(request, "POST", "/start", data)
+
+
+async def admin_traffic_stop(request):
+    return await loadgen_request(request, "POST", "/stop")
+
+
+async def admin_traffic_status(request):
+    return await loadgen_request(request, "GET", "/status")
+
+
 admin_app = web.Application()
 
 async def dashboard(request):
@@ -383,6 +417,9 @@ admin_app.router.add_post("/admin/algorithm", admin_set_algorithm)
 admin_app.router.add_post("/admin/adaptive", admin_set_adaptive)
 admin_app.router.add_post("/admin/weights", admin_set_weights)
 admin_app.router.add_get("/admin/weights", admin_get_weights)
+admin_app.router.add_post("/admin/traffic/start", admin_traffic_start)
+admin_app.router.add_post("/admin/traffic/stop", admin_traffic_stop)
+admin_app.router.add_get("/admin/traffic/status", admin_traffic_status)
 admin_app.router.add_get("/", dashboard)
 admin_app.router.add_static(
     "/static/",
@@ -393,6 +430,7 @@ admin_app.router.add_static(
 
 async def start_session(app):
     app["session"] = ClientSession()
+    admin_app["session"] = app["session"]
 
     app["health_task"] = asyncio.create_task(monitor_backends())
 

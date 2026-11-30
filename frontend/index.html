@@ -19,6 +19,7 @@
                 <a href="#overview">Overview</a>
                 <a href="#backends">Backends</a>
                 <a href="#traffic">Traffic Analytics</a>
+                <a href="#traffic-generator">Traffic Generator</a>
                 <a href="#settings">Settings</a>
             </nav>
 
@@ -94,6 +95,35 @@
 
             </section>
 
+
+
+            <section id="traffic-generator" class="panel">
+                <h2>Traffic Generator</h2>
+                <p>Generate test traffic to evaluate your Load Balancer.</p>
+
+                <div class="weight-control">
+                    <label for="trafficThreads">Threads (1–8)</label>
+                    <input type="number" id="trafficThreads" min="1" max="8" value="2">
+                </div>
+
+                <div class="weight-control">
+                    <label for="trafficConnections">Connections (1–50)</label>
+                    <input type="number" id="trafficConnections" min="1" max="50" value="10">
+                </div>
+
+                <div class="weight-control">
+                    <label for="trafficDuration">Duration in seconds (1–120)</label>
+                    <input type="number" id="trafficDuration" min="1" max="120" value="30">
+                </div>
+
+                <button id="startTraffic">Start Traffic</button>
+                <button id="stopTraffic" disabled>Stop Traffic</button>
+
+                <p id="trafficStatus">Checking traffic generator...</p>
+
+                <h3>Traffic Test Results</h3>
+                <pre id="trafficResults">No test results yet.</pre>
+            </section>
 
             <section id="settings" class="panel">
                 <h2>Load Balancer Controls</h2>

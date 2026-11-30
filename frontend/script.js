@@ -395,12 +395,127 @@ async function loadSavedWeights() {
 }
 
 
+
+// Traffic Generator controls
+async function refreshTrafficStatus() {
+    const status = document.getElementById("trafficStatus");
+    const results = document.getElementById("trafficResults");
+    const startButton = document.getElementById("startTraffic");
+    const stopButton = document.getElementById("stopTraffic");
+
+    try {
+        const response = await fetch(`${API}/admin/traffic/status`);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Could not retrieve traffic status");
+        }
+
+        if (data.running) {
+            status.textContent = "● Traffic test running";
+            status.style.color = "#22c55e";
+            startButton.disabled = true;
+            stopButton.disabled = false;
+        } else {
+            status.textContent = "● Traffic generator idle";
+            status.style.color = "#94a3b8";
+            startButton.disabled = false;
+            stopButton.disabled = true;
+
+            if (data.result) {
+                results.textContent = data.result;
+            }
+        }
+    } catch (error) {
+        status.textContent = error.message;
+        status.style.color = "#ef4444";
+    }
+}
+
+
+document.getElementById("startTraffic")
+    .addEventListener("click", async () => {
+
+        const threads = Number(
+            document.getElementById("trafficThreads").value
+        );
+        const connections = Number(
+            document.getElementById("trafficConnections").value
+        );
+        const duration = Number(
+            document.getElementById("trafficDuration").value
+        );
+
+        const status = document.getElementById("trafficStatus");
+        const results = document.getElementById("trafficResults");
+
+        if (
+            !Number.isInteger(threads) || threads < 1 || threads > 8 ||
+            !Number.isInteger(connections) || connections < 1 || connections > 50 ||
+            !Number.isInteger(duration) || duration < 1 || duration > 120
+        ) {
+            status.textContent = "Check the allowed settings and try again.";
+            status.style.color = "#ef4444";
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API}/admin/traffic/start`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ threads, connections, duration })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not start traffic test");
+            }
+
+            results.textContent = "Traffic test started. Waiting for results...";
+            await refreshTrafficStatus();
+
+        } catch (error) {
+            status.textContent = error.message;
+            status.style.color = "#ef4444";
+        }
+    });
+
+
+document.getElementById("stopTraffic")
+    .addEventListener("click", async () => {
+        const status = document.getElementById("trafficStatus");
+
+        try {
+            const response = await fetch(`${API}/admin/traffic/stop`, {
+                method: "POST"
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Could not stop traffic test");
+            }
+
+            status.textContent = data.message;
+            await refreshTrafficStatus();
+
+        } catch (error) {
+            status.textContent = error.message;
+            status.style.color = "#ef4444";
+        }
+    });
+
 // Start dashboard
 initializeCharts();
 
 loadSavedWeights();
 
+refreshTrafficStatus();
+
 fetchDashboardData();
 
 // Refresh metrics every 2 seconds
 setInterval(fetchDashboardData, 2000);
+// Refresh traffic generator status every second
+setInterval(refreshTrafficStatus, 1000);
