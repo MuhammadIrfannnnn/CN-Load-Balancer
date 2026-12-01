@@ -1,0 +1,10 @@
+=== LOAD GENERATOR ROUTES BEFORE ROUTED TOPOLOGY ===
+default via 10.10.1.1 dev eth1
+10.10.1.0/24 dev eth1 proto kernel scope link src 10.10.1.10
+10.20.1.0/24 dev eth0 proto kernel scope link src 10.20.1.10
+
+=== LOAD BALANCER ROUTES BEFORE ROUTED TOPOLOGY ===
+default via 10.10.2.1 dev eth1
+10.10.1.0/24 dev eth2 proto kernel scope link src 10.10.1.2
+10.10.2.0/24 dev eth1 proto kernel scope link src 10.10.2.2
+10.20.3.0/24 dev eth0 proto kernel scope link src 10.20.3.10

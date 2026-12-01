@@ -50,6 +50,9 @@ services:
         ipv4_address: 10.10.1.2
       backend-net:
         ipv4_address: 10.10.2.2
+        gw_priority: 1
+      routed-app:
+        ipv4_address: 10.20.3.10
     depends_on:
       - backend1
       - backend2
@@ -66,6 +69,9 @@ services:
     networks:
       client-net:
         ipv4_address: 10.10.1.10
+        gw_priority: 1
+      routed-client:
+        ipv4_address: 10.20.1.10
     restart: unless-stopped
 
   haproxy:
@@ -119,3 +125,21 @@ networks:
     ipam:
       config:
         - subnet: 10.10.2.0/24
+
+  routed-client:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.20.1.0/24
+
+  routed-transit:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.20.2.0/24
+
+  routed-app:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.20.3.0/24

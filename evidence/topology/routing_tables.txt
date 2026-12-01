@@ -1,0 +1,22 @@
+========== ROUTER 1 ==========
+10.20.1.0/24 dev eth0 proto kernel scope link src 10.20.1.254
+10.20.2.0/24 dev eth1 proto kernel scope link src 10.20.2.2
+10.20.3.0/24 via 10.20.2.3 dev eth1
+
+========== ROUTER 2 ==========
+10.20.1.0/24 via 10.20.2.2 dev eth0
+10.20.2.0/24 dev eth0 proto kernel scope link src 10.20.2.3
+10.20.3.0/24 dev eth1 proto kernel scope link src 10.20.3.254
+
+========== LOAD GENERATOR ==========
+default via 10.10.1.1 dev eth1
+10.10.1.0/24 dev eth1 proto kernel scope link src 10.10.1.10
+10.20.1.0/24 dev eth0 proto kernel scope link src 10.20.1.10
+10.20.3.0/24 via 10.20.1.254 dev eth0
+
+========== LOAD BALANCER ==========
+default via 10.10.2.1 dev eth1
+10.10.1.0/24 dev eth2 proto kernel scope link src 10.10.1.2
+10.10.2.0/24 dev eth1 proto kernel scope link src 10.10.2.2
+10.20.1.0/24 via 10.20.3.254 dev eth0
+10.20.3.0/24 dev eth0 proto kernel scope link src 10.20.3.10

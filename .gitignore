@@ -5,3 +5,6 @@ __pycache__/
 .env
 .idea/
 .vscode/
+*.bak
+*.pre-routed-topology.bak
+evidence/packet-captures/routed_http.pcap

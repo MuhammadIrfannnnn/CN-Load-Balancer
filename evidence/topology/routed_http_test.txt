@@ -1,0 +1,7 @@
+========== ROUTED HTTP TEST ==========
+Tue 01 Dec 2026 05:31:23 AM PKT
+Source: Load-Generator (10.20.1.10)
+Destination: Load-Balancer (10.20.3.10:8080)
+Router-link impairment: 50ms delay, 1% configured loss per direction
+
+{"backend": "Backend-2", "status": "healthy", "message": "Response from Backend-2"}
